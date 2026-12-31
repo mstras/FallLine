@@ -7,6 +7,8 @@ const post = (port, b) => fetch(`http://127.0.0.1:${port}/api/scores`, { method:
 try {
   const a = await boot(18231), U = 'http://127.0.0.1:18231';
   assert.match(await (await fetch(U)).text(), /Fall Line/);
+  const mf = await (await fetch(U + '/manifest.webmanifest')).json();
+  for (const i of [...mf.icons, { src: 'icon-180.png', type: 'image/png' }]) { const r = await fetch(U + '/' + i.src); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), i.type); }
   for (const p of ['/..%2fserver/index.js', '/../package.json', '/nope']) assert.equal((await fetch(U + p)).status, 404);
   for (const v of [900, 1500, 1200]) assert.equal((await post(18231, { mode: 'run', name: 'Ann', value: v })).status, 200);
   for (const v of [50, 40]) await post(18231, { mode: 'gates', name: 'Bo', value: v });

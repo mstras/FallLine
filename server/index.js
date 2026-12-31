@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const { PORT = 8080, DATA_DIR = './data', PASSWORD = '' } = process.env;
 const FILE = path.join(DATA_DIR, 'scores.json');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 const LIMIT = { run: [1, 1e6], gates: [15, 3600], superg: [10, 3600], park: [1, 1e6] }, KEEP = 10;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
