@@ -1,0 +1,18 @@
+services:
+  fallline:
+    image: ghcr.io/mstras/fallline:latest
+    build: .   # used only with "docker compose up --build"
+    container_name: fallline
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${FALLLINE_PORT:-8238}:8080"
+    environment:
+      PASSWORD: ${FALLLINE_PASSWORD:-}   # set this if the game is reachable from the internet
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - ${FALLLINE_DATA:-./data}:/data
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m

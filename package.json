@@ -1,0 +1,10 @@
+{
+  "name": "fallline",
+  "version": "0.1.0",
+  "description": "Self-hosted downhill ski arcade game",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": { "start": "node server/index.js", "test": "node test/sim.js && node test/server.js" },
+  "engines": { "node": ">=20" }
+}

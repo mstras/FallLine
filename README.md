@@ -1,0 +1,54 @@
+# Fall Line
+
+A self-hosted downhill ski game for the browser, in the spirit of the arcade
+ski games that came with 90s PCs. All code and artwork are original.
+
+- **Night Shift**: endless. At 1,500 m the Groomer comes on shift and hunts you. Outrun it for 900 m and it gives up, then returns faster.
+- **Slalom**: 30 gates on a fixed course. Each miss adds 5 seconds.
+- **Park**: 60 seconds of ramps and spins.
+
+![The Groomer chasing the skier at night](docs/chase.png)
+
+| Menu | Slalom |
+|---|---|
+| ![Menu](docs/menu.png) | ![Slalom](docs/slalom.png) |
+
+It works on phones and desktops, and keeps a top-10 leaderboard for each run.
+
+## Run it
+
+    cp .env.example .env
+    docker compose up -d
+
+This pulls `ghcr.io/mstras/fallline`. To build it yourself, use `docker compose up -d --build`.
+
+Open `http://your-server:8238`. Scores are kept in `./data/scores.json`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `FALLLINE_PORT` | `8238` | Port on the host |
+| `FALLLINE_PASSWORD` | empty | One shared password. Set it if the game is on the internet |
+| `FALLLINE_DATA` | `./data` | Where scores are kept |
+| `PUID`, `PGID` | `1000` | Who owns the data folder |
+
+## Controls
+
+| | Keyboard and mouse | Touch |
+|---|---|---|
+| Steer | Arrows, A and D, or the mouse | Drag left or right |
+| Jump | Space or click | Jump button |
+| Tuck for speed | Hold F or Shift | Hold Tuck |
+| Spin off a ramp | Hold left or right | Drag and hold to one side |
+| Stop | Up | |
+| Pause | P or Esc | Pause button |
+
+Tucking uses the yellow bar. Cocoa, tricks and near misses refill it.
+
+## Good to know
+
+- Scores are reported by the player's browser, so someone determined could fake one. To remove a score, stop the container, edit `scores.json`, and start it again.
+- There are no dependencies and nothing loads from outside your server.
+- `npm test` runs the tests (Node 20 or later).
+- `public/sim.js` holds the rules, `public/draw.js` the artwork, `server/index.js` the server.
+
+MIT license. The fonts, Bowlby One and Figtree, are under the SIL Open Font License (see `public/fonts`).

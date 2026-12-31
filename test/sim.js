@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { Game, GATES, KINDS } from '../public/sim.js';
+const idle = { aim: 0, turn: 0, tuck: false, jump: false };
+const put = (g, o) => { g.near = (a, b, c, d) => [o].filter(q => q.x >= a && q.x <= c && q.y >= b && q.y <= d); };
+const ob = (t, y = 300) => ({ t, x: 0, y, s: 0, ...KINDS[t] });
+const run = (g, secs, f = () => idle) => { for (let i = 0; i < secs * 120 && !g.over; i++) g.step(f(g)); };
+
+{ const g = new Game('run', 1); put(g, ob('pine')); g.nextMover = 1e9; run(g, 3); assert(g.events.some(e => e.type === 'crash')); }
+{ const g = new Game('run', 1); put(g, ob('rock')); g.nextMover = 1e9; let j = false; run(g, 3, g => ({ ...idle, jump: !j && g.p.y > 230 && (j = true) })); assert(!g.events.some(e => e.type === 'crash'), 'a jump clears a rock'); }
+for (const [spin, ok] of [[1.05, true], [.5, false]]) { // seconds of holding a turn in the air
+  const g = new Game('park', 1); put(g, ob('ramp')); g.nextMover = 1e9; let held = 0;
+  run(g, 4, g => g.p.big && held < spin ? (held += 1 / 120, { ...idle, turn: 1 }) : g.p.big && !ok ? { ...idle, turn: g.p.spin > 520 ? 0 : 1 } : idle);
+  if (ok) assert(g.events.some(e => e.type === 'trick' && e.turns === 1), 'a held spin lands a 360');
+}
+{ const g = new Game('park', 1); g.p.big = true; g.p.spin = 180; g.p.z = 1; g.land(); assert(g.p.down > 0, 'landing backwards is a crash'); }
+
+// A simple autopilot looks ahead and picks the clearest line.
+function pilot(g) {
+  const p = g.p, obs = g.near(p.x - 260, p.y - 5, p.x + 260, p.y + 300).filter(o => o.r && !o.gone && !['cocoa', 'mogul', 'ramp'].includes(o.t));
+  let best = 0, cost = 1e9;
+  for (let a = -60; a <= 60; a += 10) {
+    let c = Math.abs(a) * .5 + Math.abs(a - p.h) * .2; const sx = Math.sin(a * Math.PI / 180), cy = Math.cos(a * Math.PI / 180);
+    for (const o of [...obs, ...g.movers.filter(m => m.y > p.y - 5 && m.y < p.y + 200).map(m => ({ x: m.x, y: m.y, r: 9 }))]) { const dx = o.x - p.x, dy = o.y - p.y, f = dx * sx + dy * cy, s = Math.abs(dx * cy - dy * sx); if (f > -5 && f < 280 && s < o.r + 13) c += 9000 / (f + 20); }
+    if (c < cost) { cost = c; best = a; }
+  }
+  return { aim: best, turn: 0, tuck: !!g.cat && !g.cat.leaving && p.y - g.cat.y < 330, jump: false };
+}
+{ // Slalom: aiming at each gate gives a clean run
+  const g = new Game('gates'); run(g, 120, g => { const q = g.gates.find(q => !q.state); return { ...idle, aim: q ? Math.atan2(q.x - g.p.x, Math.max(30, q.y - g.p.y)) * 180 / Math.PI : 0 }; });
+  assert.equal(g.over, 'finish'); assert.equal(g.gates.filter(q => q.state === 1).length, GATES); assert(g.value > 20, 'the server floor of 15 s is below an honest run'); console.log('slalom', g.value);
+}
+{ const g = new Game('park', 5); run(g, 90, pilot); assert.equal(g.over, 'time'); }
+{ // Night Shift: the Groomer always arrives, can be beaten, and wins in the end
+  const got = []; for (let s = 1; s <= 12; s++) { const g = new Game('run', s); run(g, 900, pilot); got.push([g.metres, g.wave]); assert.equal(g.over, 'flattened'); assert(g.metres >= 1500); }
+  console.log('autopilot [metres, wave]', JSON.stringify(got)); assert(got.some(([, w]) => w > 1), 'the first chase can be escaped');
+}
+{ const g = new Game('run', 3); run(g, 600, () => idle); assert(g.over === 'flattened' || g.metres > 0); }
+for (const aim of [45, 60, 75, 88]) { // skiing sideways, or stopping, is no way out
+  const g = new Game('run', 4); g.nextMover = 1e9; g.p.y = 15000; g.near = () => [];
+  run(g, 60, () => ({ ...idle, aim })); assert.equal(g.over, 'flattened', `caught while heading ${aim}`);
+}
+console.log('sim ok');
