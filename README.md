@@ -14,7 +14,9 @@ ski games that came with 90s PCs. All code and artwork are original.
 |---|---|
 | ![Super G](docs/superg.png) | ![Slalom](docs/slalom.png) |
 
-It works on phones and desktops, and keeps a top-10 leaderboard for each run.
+Pick a speed for any of them: **Leisurely** (slowed way down), **Sporty** or **Hard**.
+
+It works on phones and desktops, and keeps a top-10 leaderboard for each run at each speed.
 
 ## Run it
 
@@ -34,15 +36,19 @@ Open `http://your-server:8238`. Scores are kept in `./data/scores.json`.
 
 ## Controls
 
-| | Keyboard and mouse | Touch |
-|---|---|---|
-| Steer | Arrows, A and D, or the mouse | Drag left or right |
-| Jump | Space or click | Jump button |
-| Tuck for speed | Hold F or Shift | Hold Tuck |
-| Spin off a ramp | Hold left or right | Drag and hold to one side |
-| Fly further in Super G | Jump at the lip, then hold F or Shift | Jump at the lip, then hold Tuck |
-| Stop | Up | |
-| Pause | P or Esc | Pause button |
+On a phone, one thumb does everything, anywhere on the snow.
+
+| | Phone | Mouse | Keyboard |
+|---|---|---|---|
+| Steer | Drag left or right | Move left or right | Left and Right, or A and D |
+| Jump | Flick up, or tap | Click | Up, W or Space |
+| Tuck for speed | Pull down and hold | Hold the button | Hold Down, S, Shift or F |
+| Spin off a ramp | Drag and hold to one side | Move to one side | Hold Left or Right |
+| Pause | Pause button | Pause button | P or Esc |
+
+In Super G, jump right at the lip, then tuck in the air to glide further.
+
+If steering feels too sharp or too slow, choose Calm, Normal or Quick under Controls or Pause.
 
 Tucking uses the yellow bar. Cocoa, tricks and near misses refill it.
 

@@ -1,6 +1,6 @@
 {
   "name": "fallline",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Self-hosted downhill ski arcade game",
   "type": "module",
   "private": true,

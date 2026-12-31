@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Thumb } from '../public/thumb.js';
 import { Game, GATES, KINDS } from '../public/sim.js';
 const idle = { aim: 0, turn: 0, tuck: false, jump: false };
 const put = (g, o) => { g.near = (a, b, c, d) => [o].filter(q => q.x >= a && q.x <= c && q.y >= b && q.y <= d); };
@@ -13,6 +14,28 @@ for (const [spin, ok] of [[1.05, true], [.5, false]]) { // seconds of holding a 
   if (ok) assert(g.events.some(e => e.type === 'trick' && e.turns === 1), 'a held spin lands a 360');
 }
 { const g = new Game('park', 1); g.p.big = true; g.p.spin = 180; g.p.z = 1; g.land(); assert(g.p.down > 0, 'landing backwards is a crash'); }
+
+{ // Controls: a tap nudges, a hold carves; an early jump still happens; an empty bar does not stutter
+  const mk = () => { const g = new Game('park', 1); g.near = () => []; g.nextMover = 1e9; return g; };
+  let g = mk(); run(g, .08, () => ({ ...idle, aim: null, turn: 1 })); assert(g.p.h > 2 && g.p.h < 9, 'tap ' + g.p.h);
+  run(g, .7, () => ({ ...idle, aim: null, turn: 1 })); assert(g.p.h > 60, 'hold ' + g.p.h);
+  g = mk(); g.p.v = 300; let n = 0; run(g, 2.2, g => { const j = n === 0 || (n === 1 && g.p.z > 0 && g.p.vz < -100); if (j) n++; return { ...idle, jump: j }; });
+  assert.equal(g.events.filter(e => e.type === 'hop').length, 2, 'a jump pressed just before landing counts');
+  g = mk(); let flips = 0, was = false; run(g, 8, g => { if (g.p.tuck !== was) { flips++; was = g.p.tuck; } return { ...idle, tuck: true }; }); assert(flips <= 5, 'tuck flips ' + flips);
+}
+
+{ // One thumb: each gesture does its own job and nothing else
+  const go = pts => { const th = new Thumb(); let jumps = 0, tucked = 0; th.down(...pts[0]); for (const q of pts.slice(1)) { jumps += th.move(...q, 125); tucked += th.tuck; } return { th, jumps, tucked }; };
+  const line = (x0, y0, x1, y1, t0, ms) => Array.from({ length: 11 }, (_, i) => [x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10, t0 + ms * i / 10]);
+  let r = go(line(200, 500, 90, 480, 0, 250)); assert.deepEqual([r.jumps, r.tucked], [0, 0], 'an arcing steer');
+  r = go(line(200, 500, 90, 530, 0, 250)); assert.deepEqual([r.jumps, r.tucked], [0, 0], 'a drooping steer');
+  r = go(line(200, 500, 205, 430, 0, 100)); assert.deepEqual([r.jumps, r.tucked], [1, 0], 'a flick jumps once');
+  r = go(line(200, 500, 200, 430, 0, 900)); assert.equal(r.jumps, 0, 'a slow drift up is not a jump');
+  r = go(line(200, 500, 200, 570, 0, 200)); assert(r.th.tuck && !r.jumps, 'a pull tucks');
+  r = go([...line(200, 500, 200, 570, 0, 200), ...line(200, 570, 120, 570, 210, 300)]); assert(r.th.tuck && r.th.x - r.th.ox < -70 && !r.jumps, 'steering while tucked');
+  r = go([...line(200, 500, 200, 570, 0, 200), ...line(200, 570, 203, 500, 400, 100), ...line(203, 500, 203, 560, 700, 150)]); assert(r.jumps === 1 && r.th.tuck, 'tuck, pop, glide');
+  const th = new Thumb(); th.down(10, 10, 0); assert(th.up(100)); th.down(10, 10, 0); assert(!th.up(600), 'a long press is not a tap');
+}
 
 // A simple autopilot looks ahead and picks the clearest line.
 function pilot(g) {
@@ -45,6 +68,15 @@ function pilot(g) {
   assert(b.value < a.value - 5); assert(b.value > 12, 'above the server floor');
   console.log('super g plain', a.value, a.best + ' m', 'skilled', b.value, b.best + ' m');
   const g = new Game('superg'); g.p.big = true; g.p.z = 1; g.p.h = 60; g.land(); assert(g.p.down > 0);
+}
+{ // Speeds: the clock is real time, and slower really is gentler
+  const far = {}; for (const l of ['leisurely', 'sporty', 'hard']) {
+    const race = new Game('gates', 1, l); run(race, 200, g => { const q = g.gates.find(q => !q.state); return { ...idle, aim: q ? Math.atan2(q.x - g.p.x, Math.max(30, q.y - g.p.y)) * 180 / Math.PI : 0 }; });
+    const pk = new Game('park', 5, l); run(pk, 200, pilot); assert(Math.abs(pk.clock - 60) < .1);
+    const runs = []; for (let s = 1; s <= 8; s++) { const g = new Game('run', s, l); run(g, 1500, pilot); assert.equal(g.over, 'flattened'); runs.push(g.metres); }
+    far[l] = { slalom: race.value, hit: race.gates.filter(q => q.state === 1).length, metres: Math.round(runs.reduce((a, b) => a + b) / 8) };
+  }
+  console.log(JSON.stringify(far)); assert(far.leisurely.slalom > far.sporty.slalom * 1.6 && far.hard.slalom < far.sporty.slalom);
 }
 for (const aim of [45, 60, 75, 88]) { // skiing sideways, or stopping, is no way out
   const g = new Game('run', 4); g.nextMover = 1e9; g.p.y = 15000; g.near = () => [];

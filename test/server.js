@@ -13,8 +13,9 @@ try {
   for (const v of [900, 1500, 1200]) assert.equal((await post(18231, { mode: 'run', name: 'Ann', value: v })).status, 200);
   for (const v of [50, 40]) await post(18231, { mode: 'gates', name: 'Bo', value: v });
   for (const v of [31, 29]) await post(18231, { mode: 'superg', name: 'Cy', value: v });
+  await post(18231, { mode: 'gates-hard', name: 'Di', value: 30 }); await post(18231, { mode: 'gates-hard', name: 'Di', value: 28 });
   const s = await (await fetch(U + '/api/scores')).json();
-  assert.deepEqual(s.run.map(x => x.value), [1500, 1200, 900]); assert.deepEqual(s.gates.map(x => x.value), [40, 50]); assert.deepEqual(s.superg.map(x => x.value), [29, 31]);
+  assert.deepEqual(s.run.map(x => x.value), [1500, 1200, 900]); assert.deepEqual(s.gates.map(x => x.value), [40, 50]); assert.deepEqual(s.superg.map(x => x.value), [29, 31]); assert.deepEqual(s['gates-hard'].map(x => x.value), [28, 30]); assert.deepEqual(s['run-leisurely'], []);
   for (const b of [null, { mode: '__proto__', name: 'x', value: 5 }, { mode: 'run', name: '', value: 5 }, { mode: 'run', name: 'x', value: '5' }, { mode: 'gates', name: 'x', value: 1 }]) assert.equal((await post(18231, b)).status, 400);
   a.kill(); await new Promise(r => a.once('exit', r));
   assert.equal(JSON.parse(readFileSync(dir + '/scores.json')).run.length, 3);

@@ -6,6 +6,8 @@ const CHUNK = 320, G = 320, DEG = Math.PI / 180;
 export const GATES = 30, GATE_HALF = 55, GATE_GAP = 300, MISS_PENALTY = 5, PARK_TIME = 60;
 const FINISH_Y = 600 + GATES * GATE_GAP + 200;
 export const JUMPS = 6, KICK_HALF = 62, M_PER_SEC = 50; // Super G: every 50 m flown takes a second off
+// The whole mountain runs slower or faster, so jumps and gates keep their shape. Steering answers in real time at every pace.
+export const LEVELS = { leisurely: { pace: .55, trees: .7, cat: -25 }, sporty: { pace: 1, trees: 1, cat: 0 }, hard: { pace: 1.35, trees: 1.2, cat: 10 } };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const toward = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
 
@@ -48,10 +50,11 @@ export function superCourse() {
 }
 
 export class Game {
-  constructor(mode, seed = Math.random() * 1e9 | 0) {
+  constructor(mode, seed = Math.random() * 1e9 | 0, level = 'sporty') {
+    this.level = LEVELS[level];
     this.mode = mode; this.seed = mode === 'gates' || mode === 'superg' ? 4242 : seed;
     this.chunks = new Map(); this.events = []; this.rand = rng(this.seed ^ 0x55aa);
-    this.p = { x: 0, y: 0, z: 0, vz: 0, h: 0, v: 0, vx: 0, vy: 0, spin: 0, big: false, down: 0, safe: 0, energy: 1, tuck: false };
+    this.p = { x: 0, y: 0, z: 0, vz: 0, h: 0, v: 0, vx: 0, vy: 0, spin: 0, big: false, down: 0, safe: 0, energy: 1, tuck: false, spent: false, held: 0, early: 0 };
     this.t = 0; this.points = 0; this.penalty = 0; this.over = null; this.movers = []; this.nextMover = 3;
     this.cat = null; this.wave = 0; this.nextCat = 15000;
     this.race = mode === 'gates' || mode === 'superg';
@@ -60,8 +63,9 @@ export class Game {
     this.bonus = 0; this.best = 0; this.flown = 0; this.from = 0; this.popAt = -9;
   }
   get metres() { return Math.max(0, Math.floor(this.p.y / PPM)); }
+  get clock() { return this.t / this.level.pace; } // real seconds
   get value() {
-    if (this.race) return Math.round(Math.max(0, this.t + this.penalty - this.bonus) * 100) / 100;
+    if (this.race) return Math.round(Math.max(0, this.clock + this.penalty - this.bonus) * 100) / 100;
     return this.mode === 'park' ? this.points : this.metres;
   }
   emit(type, data = {}) { this.events.push({ type, x: this.p.x, y: this.p.y, ...data }); }
@@ -75,7 +79,7 @@ export class Game {
     if (cy < 0) return list;
     const r = rng(Math.imul(cx, 73856093) ^ Math.imul(cy, 19349663) ^ this.seed);
     const depth = cy * CHUNK, mode = this.mode;
-    const n = this.race ? 6 : mode === 'park' ? 5 : Math.floor(4 + Math.min(4, depth / 14000) + r() * 2);
+    const n = this.race ? 6 : mode === 'park' ? 5 : Math.round((3.5 + Math.min(4, depth / 14000) + r() * 2) * this.level.trees);
     for (let i = 0; i < n; i++) {
       const x = (cx + r()) * CHUNK, y = (cy + r()) * CHUNK, k = r();
       if (y < 420 && Math.abs(x) < 130) continue;
@@ -103,11 +107,11 @@ export class Game {
   crash(why) {
     const p = this.p;
     if (p.down > 0 || p.safe > 0) return;
-    p.down = 1.2; p.v = p.vx = p.vy = p.z = p.vz = p.spin = 0; p.big = false; p.h = 0;
+    p.down = Math.min(1.2, 1.2 * this.level.pace); p.v = p.vx = p.vy = p.z = p.vz = p.spin = 0; p.big = false; p.h = 0;
     this.emit('crash', { why });
   }
 
-  // input: { aim: degrees or null, turn: -1..1, tuck, jump }
+  // input: { aim: degrees or null, turn: -1..1, tuck, jump, quick: how fast steering answers (1 is normal) }
   step(input) {
     if (this.over) return;
     const d = STEP, p = this.p, fast = this.mode === 'superg';
@@ -117,15 +121,17 @@ export class Game {
       p.y += 150 * d; p.x = demoX(p.y); p.h = Math.atan(Math.cos(p.y / 260) * 85 / 260) / DEG; p.v = 150;
       this.trim(); return;
     }
-    const oldY = p.y;
+    const oldY = p.y, pace = this.level.pace, quick = (input.quick ?? 1) / pace;
+    p.early = input.jump ? .2 * pace : Math.max(0, p.early - d); // a jump pressed just before landing still counts
     if (p.down > 0) {
+      p.early = 0;
       p.down -= d;
       if (p.down <= 0) { p.down = 0; p.safe = 1.1; }
     } else if (p.z > 0 || p.vz > 0) {
       p.tuck = fast && !!input.tuck;
       p.vz -= G * (p.big && p.tuck && p.vz < 60 ? .62 : 1) * d; p.z += p.vz * d; // tucking floats you on the way down
       if (p.big && fast) {
-        p.h = input.aim != null ? toward(p.h, clamp(input.aim, -65, 65), 75 * d) : clamp(p.h + input.turn * 75 * d, -65, 65);
+        p.h = input.aim != null ? toward(p.h, clamp(input.aim, -65, 65), 75 / pace * d) : clamp(p.h + input.turn * 75 / pace * d, -65, 65);
         p.vx = Math.sin(p.h * DEG) * p.v; p.vy = Math.cos(p.h * DEG) * p.v;
         this.flown = Math.round((p.y - this.from) / PPM);
       } else if (p.big) {
@@ -134,18 +140,26 @@ export class Game {
       }
       if (p.z <= 0) this.land();
     } else {
-      if (input.aim != null) p.h = toward(p.h, clamp(input.aim, -88, 88), 300 * d);
-      else p.h = clamp(p.h + input.turn * 190 * d, -88, 88);
-      p.tuck = !!input.tuck && p.energy > 0;
+      const ease = quick * (p.tuck ? .8 : 1);
+      if (input.aim != null) { // glide towards the aim, slowing as it gets close
+        const aim = clamp(input.aim, -88, 88);
+        p.h = toward(p.h, aim, clamp(Math.abs(aim - p.h) * 6, 25, 220) * ease * d); p.held = 0;
+      } else if (input.turn) { // a tap nudges, a hold carves
+        p.held = Math.sign(input.turn) === Math.sign(p.held) ? p.held + Math.sign(input.turn) * d : Math.sign(input.turn) * d;
+        p.h = clamp(p.h + input.turn * (55 + 125 * Math.min(1, Math.abs(p.held) / (.35 * pace))) * ease * d, -80, 80);
+      } else p.held = 0;
+      if (p.energy <= 0) p.spent = true; else if (!input.tuck || p.energy > .25) p.spent = false; // no stuttering on an empty bar
+      p.tuck = !!input.tuck && !p.spent;
       if (p.tuck) p.energy = Math.max(0, p.energy - d / 3);
       else p.energy = Math.min(1, p.energy + d / 22);
       const c = Math.cos(p.h * DEG);
       const want = Math.abs(p.h) > 82 ? 0 : (fast ? p.tuck ? 610 : 470 : p.tuck ? 440 : 320) * (.35 + .65 * c);
       p.v = toward(p.v, want, (want > p.v ? 270 : 420) * d);
       p.vx = Math.sin(p.h * DEG) * p.v; p.vy = c * p.v;
-      const lip = fast && input.jump && this.kickers.find(k => k.y > p.y && k.y - p.y < 150 && Math.abs(k.x - p.x) < KICK_HALF + 15);
-      if (lip) this.popAt = this.t;
-      else if (input.jump) { p.vz = 130; p.z = .01; p.big = false; this.emit('hop'); }
+      const jump = p.early > 0;
+      const lip = fast && jump && this.kickers.find(k => k.y > p.y && k.y - p.y < 220 && Math.abs(k.x - p.x) < KICK_HALF + 15);
+      if (lip) { if (input.jump) this.popAt = this.t; }
+      else if (jump) { p.early = 0; p.vz = 130; p.z = .01; p.big = false; this.emit('hop'); }
     }
     if (!p.down) { p.x += p.vx * d; p.y += p.vy * d; }
     this.touch(oldY);
@@ -153,7 +167,7 @@ export class Game {
     this.moveOthers();
     if (this.mode === 'run') this.moveCat();
     if (this.race) this.checkGates(oldY);
-    if (this.mode === 'park' && this.t >= PARK_TIME) this.finish('time');
+    if (this.mode === 'park' && this.clock >= PARK_TIME) this.finish('time');
     this.trim();
   }
 
@@ -163,7 +177,7 @@ export class Game {
     if (p.down || p.z > 0) return;
     const k = this.kickers.find(k => oldY < k.y && p.y >= k.y && Math.abs(p.x - k.x) < KICK_HALF);
     if (!k || p.v < 150) return;
-    const pop = this.t - this.popAt < .3;
+    const pop = this.t - this.popAt < .4 * this.level.pace;
     p.big = true; p.vz = (130 + p.v * .32) * (pop ? 1.22 : 1); p.z = .01; p.spin = 0; this.from = p.y; this.flown = 0;
     this.emit('ramp', { pop });
   }
@@ -243,7 +257,7 @@ export class Game {
       if (c.y < p.y - 900) this.cat = null;
       return;
     }
-    c.y += Math.min(430, 285 + 20 * this.wave) * d;
+    c.y += Math.min(430, 285 + 20 * this.wave + this.level.cat) * d;
     c.y = Math.min(p.y, Math.max(c.y, p.y - 620)); // never overshoots someone who swerves
     c.x = toward(c.x, p.x, (p.y - c.y < 130 ? 240 : 150) * d);
     for (const o of this.near(c.x - 44, c.y - 20, c.x + 44, c.y + 34)) if (o.t !== 'pylon' && !o.gone) { o.gone = true; this.emit('crunch', { x: o.x, y: o.y }); }
