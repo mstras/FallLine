@@ -9,7 +9,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'publ
 const { PORT = 8080, DATA_DIR = './data', PASSWORD = '' } = process.env;
 const FILE = path.join(DATA_DIR, 'scores.json');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
-const LIMIT = { run: [1, 1e6], gates: [15, 3600], park: [1, 1e6] }, KEEP = 10;
+const LIMIT = { run: [1, 1e6], gates: [15, 3600], superg: [10, 3600], park: [1, 1e6] }, KEEP = 10;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 if (process.getuid?.() === 0) { // hand the data folder over, then stop being root
@@ -20,7 +20,7 @@ if (process.getuid?.() === 0) { // hand the data folder over, then stop being ro
   }
 }
 
-let scores = { run: [], gates: [], park: [] };
+let scores = { run: [], gates: [], superg: [], park: [] };
 if (fs.existsSync(FILE)) scores = { ...scores, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; // a damaged file stops the start, so it is never overwritten
 const files = new Map();
 for (const f of fs.readdirSync(ROOT, { recursive: true })) { const p = path.join(ROOT, f); if (fs.statSync(p).isFile()) { const body = fs.readFileSync(p); files.set('/' + f.split(path.sep).join('/'), { body, type: TYPES[path.extname(f)] || 'application/octet-stream', tag: '"' + createHash('sha1').update(body).digest('hex').slice(0, 16) + '"' }); } }
@@ -40,7 +40,7 @@ function add(body) {
   if (!Object.hasOwn(LIMIT, mode)) return 'Unknown run.';
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 16) return 'Name must be 1 to 16 characters.';
   if (!Number.isFinite(value) || value < LIMIT[mode][0] || value > LIMIT[mode][1]) return 'That score is out of range.';
-  const next = [...scores[mode], { name: name.trim(), value: Math.round(value * 100) / 100, at: Date.now() }].sort((a, b) => mode === 'gates' ? a.value - b.value : b.value - a.value).slice(0, KEEP);
+  const next = [...scores[mode], { name: name.trim(), value: Math.round(value * 100) / 100, at: Date.now() }].sort((a, b) => mode === 'gates' || mode === 'superg' ? a.value - b.value : b.value - a.value).slice(0, KEEP);
   const all = { ...scores, [mode]: next };
   fs.writeFileSync(FILE + '.tmp', JSON.stringify(all, null, 1)); fs.renameSync(FILE + '.tmp', FILE);
   scores = all;

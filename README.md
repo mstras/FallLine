@@ -5,13 +5,14 @@ ski games that came with 90s PCs. All code and artwork are original.
 
 - **Night Shift**: endless. At 1,500 m the Groomer comes on shift and hunts you. Outrun it for 900 m and it gives up, then returns faster.
 - **Slalom**: 30 gates on a fixed course. Each miss adds 5 seconds.
+- **Super G**: faster, with wide gates and six huge kickers. Every 50 m you fly takes a second off your time.
 - **Park**: 60 seconds of ramps and spins.
 
 ![The Groomer chasing the skier at night](docs/chase.png)
 
-| Menu | Slalom |
+| Super G | Slalom |
 |---|---|
-| ![Menu](docs/menu.png) | ![Slalom](docs/slalom.png) |
+| ![Super G](docs/superg.png) | ![Slalom](docs/slalom.png) |
 
 It works on phones and desktops, and keeps a top-10 leaderboard for each run.
 
@@ -39,6 +40,7 @@ Open `http://your-server:8238`. Scores are kept in `./data/scores.json`.
 | Jump | Space or click | Jump button |
 | Tuck for speed | Hold F or Shift | Hold Tuck |
 | Spin off a ramp | Hold left or right | Drag and hold to one side |
+| Fly further in Super G | Jump at the lip, then hold F or Shift | Jump at the lip, then hold Tuck |
 | Stop | Up | |
 | Pause | P or Esc | Pause button |
 

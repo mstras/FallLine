@@ -35,6 +35,17 @@ function pilot(g) {
   console.log('autopilot [metres, wave]', JSON.stringify(got)); assert(got.some(([, w]) => w > 1), 'the first chase can be escaped');
 }
 { const g = new Game('run', 3); run(g, 600, () => idle); assert(g.over === 'flattened' || g.metres > 0); }
+{ // Super G: clean run possible; popping and gliding beats doing neither; a sideways landing crashes
+  const race = skill => { const g = new Game('superg'); run(g, 200, g => {
+    const p = g.p, q = g.gates.find(q => !q.state), k = g.kickers.find(k => k.y > p.y), t = k && (!q || k.y < q.y) ? k : q;
+    return { aim: t ? Math.atan2(t.x - p.x, Math.max(40, t.y - p.y)) * 180 / Math.PI : 0, turn: 0, tuck: skill, jump: skill && !!k && p.z <= 0 && k.y - p.y < 60 };
+  }); return g; };
+  const a = race(false), b = race(true);
+  for (const g of [a, b]) { assert.equal(g.over, 'finish'); assert.equal(g.gates.filter(q => q.state === 1).length, g.gates.length, 'all gates reachable'); assert.equal(g.events.filter(e => e.type === 'flight').length, 6); assert(!g.events.some(e => e.type === 'crash')); }
+  assert(b.value < a.value - 5); assert(b.value > 12, 'above the server floor');
+  console.log('super g plain', a.value, a.best + ' m', 'skilled', b.value, b.best + ' m');
+  const g = new Game('superg'); g.p.big = true; g.p.z = 1; g.p.h = 60; g.land(); assert(g.p.down > 0);
+}
 for (const aim of [45, 60, 75, 88]) { // skiing sideways, or stopping, is no way out
   const g = new Game('run', 4); g.nextMover = 1e9; g.p.y = 15000; g.near = () => [];
   run(g, 60, () => ({ ...idle, aim })); assert.equal(g.over, 'flattened', `caught while heading ${aim}`);

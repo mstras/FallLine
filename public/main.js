@@ -1,13 +1,13 @@
-import { Game, STEP, GATES, PARK_TIME } from './sim.js';
+import { Game, STEP, PARK_TIME } from './sim.js';
 import { View } from './draw.js';
 import * as S from './scores.js';
 import * as snd from './sound.js';
 
 const $ = id => document.getElementById(id);
 const view = new View($('c'));
-const NAMES = { run: 'Night Shift', gates: 'Slalom', park: 'Park' };
+const NAMES = { run: 'Night Shift', gates: 'Slalom', superg: 'Super G', park: 'Park' };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let game = new Game('demo', 9), mode = null, paused = false, scores = { run: [], gates: [], park: [] }, onClose = null, ended = 0;
+let game = new Game('demo', 9), mode = null, paused = false, scores = { run: [], gates: [], superg: [], park: [] }, onClose = null, ended = 0;
 const keys = new Set(); let mouse = null, drag = null, jump = false, padTuck = false;
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 
@@ -58,7 +58,7 @@ function start(m) {
   snd.start(); mode = m; game = new Game(m); view.reset(); paused = false; ended = 0; jump = false; keys.clear(); mouse = null; drag = null; padTuck = false;
   hide(); $('menu').hidden = true; $('hud').hidden = false; document.activeElement?.blur();
   const touch = document.body.classList.contains('touch');
-  tip(m === 'gates' ? 'Ski between the flags' : m === 'park' ? 'Hit ramps, then hold left or right to spin' : touch ? 'Drag to steer. Tap Jump to clear rocks' : 'Steer with arrows or mouse. Space jumps', 3.6);
+  tip(m === 'gates' ? 'Ski between the flags' : m === 'superg' ? 'Press Jump right at the lip, then hold Tuck to fly further' : m === 'park' ? 'Hit ramps, then hold left or right to spin' : touch ? 'Drag to steer. Tap Jump to clear rocks' : 'Steer with arrows or mouse. Space jumps', 3.6);
 }
 function menu() { mode = null; paused = false; game = new Game('demo', 9); view.reset(); hide(); $('hud').hidden = true; $('menu').hidden = false; snd.glide(0, 0); bests(); }
 function bests() { for (const m in NAMES) $('b-' + m).textContent = S.fmt(m, scores[m][0]?.value); }
@@ -77,7 +77,7 @@ function pause() {
 function gameOver() {
   const m = mode, v = game.value, hit = game.gates.filter(g => g.state > 0).length;
   const title = { flattened: 'Groomed.', finish: 'Finished!', time: "Time's up" }[game.over];
-  const note = m === 'run' ? (game.wave > 1 ? `You shook off the Groomer ${game.wave - 1 === 1 ? 'once' : game.wave - 1 + ' times'}.` : 'You are now part of a beautifully smooth slope.') : m === 'gates' ? `${hit} of ${GATES} gates${game.penalty ? `, with ${game.penalty} s of penalties` : ', a clean run'}.` : 'Bigger spins pay much more than small ones.';
+  const note = m === 'run' ? (game.wave > 1 ? `You shook off the Groomer ${game.wave - 1 === 1 ? 'once' : game.wave - 1 + ' times'}.` : 'You are now part of a beautifully smooth slope.') : game.race ? `${hit} of ${game.gates.length} gates${game.penalty ? `, with ${game.penalty} s of penalties` : ', a clean run'}.${m === 'superg' ? ` Longest jump ${game.best} m. Jumps took ${game.bonus.toFixed(1)} s off.` : ''}` : 'Bigger spins pay much more than small ones.';
   const list = scores[m], ranks = v > 0 && (list.length < 10 || S.better(m, v, list.at(-1).value));
   sheet(`<h2>${title}</h2><p>${note}</p><div class="num">${S.fmt(m, v)}</div>${ranks ? '<form id="f"><input id="name" maxlength="16" autocomplete="nickname" aria-label="Your name" placeholder="Your name" required><button class="alt">Save</button></form><p id="err" role="alert"></p>' : ''}<div class="acts"><button class="main" id="again">Ski again</button><button class="alt" id="quit">Menu</button></div>`, menu);
   on('again', () => start(m)); on('quit', menu);
@@ -100,7 +100,7 @@ function board(m = 'run', me) {
 }
 function help() {
   const t = document.body.classList.contains('touch');
-  sheet(`<h2>Controls</h2><dl>${(t ? [['Steer', 'Drag left or right anywhere on the snow'], ['Jump', 'Tap Jump. Clears rocks, stumps and saplings'], ['Tuck', 'Hold Tuck for speed. It uses the yellow bar'], ['Spin', 'In the air off a ramp, drag and hold to one side'], ['Refill', 'Cocoa, tricks and near misses']] : [['Steer', 'Arrow keys, A and D, or the mouse'], ['Straight, stop', 'Down, Up'], ['Jump', 'Space or click. Clears rocks, stumps and saplings'], ['Tuck', 'Hold F or Shift for speed. It uses the yellow bar'], ['Spin', 'In the air off a ramp, hold left or right'], ['Refill', 'Cocoa, tricks and near misses'], ['Pause', 'P or Esc']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><div class="acts"><button class="main" id="quit">Got it</button></div>`, menu);
+  sheet(`<h2>Controls</h2><dl>${(t ? [['Super G', 'Tap Jump right at the lip, then hold Tuck to glide. Land straight'], ['Steer', 'Drag left or right anywhere on the snow'], ['Jump', 'Tap Jump. Clears rocks, stumps and saplings'], ['Tuck', 'Hold Tuck for speed. It uses the yellow bar'], ['Spin', 'In the air off a ramp, drag and hold to one side'], ['Refill', 'Cocoa, tricks and near misses']] : [['Super G', 'Jump right at the lip, then hold tuck to glide. Land straight'], ['Steer', 'Arrow keys, A and D, or the mouse'], ['Straight, stop', 'Down, Up'], ['Jump', 'Space or click. Clears rocks, stumps and saplings'], ['Tuck', 'Hold F or Shift for speed. It uses the yellow bar'], ['Spin', 'In the air off a ramp, hold left or right'], ['Refill', 'Cocoa, tricks and near misses'], ['Pause', 'P or Esc']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><div class="acts"><button class="main" id="quit">Got it</button></div>`, menu);
   on('quit', menu);
 }
 
@@ -110,6 +110,8 @@ function events() {
     snd.play[e.type]?.();
     if (e.type === 'crash') { view.spray(e.x, e.y, 26, 140); view.shake = 7; view.say(WHY[e.why] || 'Tree!', e.x, e.y); }
     if (e.type === 'trick') view.say(`${e.turns ? e.turns * 360 + '!' : 'Air'} +${e.got}`, e.x, e.y, '#c42f0e');
+    if (e.type === 'ramp' && e.pop) view.say('Perfect!', e.x, e.y, '#137a50');
+    if (e.type === 'flight') { view.spray(e.x, e.y, 22, 130); view.shake = 4; view.say(`${e.m} m  -${e.off.toFixed(1)} s`, e.x, e.y, '#137a50'); }
     if (e.type === 'land') view.spray(e.x, e.y, 5, 50);
     if (e.type === 'close') view.say('Close!', e.x, e.y);
     if (e.type === 'cocoa') view.say('Cocoa!', e.x, e.y, '#c42f0e');
@@ -124,8 +126,8 @@ function events() {
 
 function hud() {
   const g = game;
-  $('big').textContent = mode === 'run' ? g.metres.toLocaleString() + ' m' : mode === 'gates' ? (g.t + g.penalty).toFixed(1) + ' s' : g.points.toLocaleString() + ' pts';
-  $('sub').textContent = mode === 'run' ? (g.cat && !g.cat.leaving ? `Groomer ${Math.max(0, Math.round((g.p.y - g.cat.y - 36) / 10))} m behind` : Math.round(g.p.v * .36) + ' km/h') : mode === 'gates' ? `Gate ${Math.min(GATES, g.gates.filter(x => x.state).length + 1)} of ${GATES}` : Math.ceil(Math.max(0, PARK_TIME - g.t)) + ' s left';
+  $('big').textContent = mode === 'run' ? g.metres.toLocaleString() + ' m' : g.race ? Math.max(0, g.t + g.penalty - g.bonus).toFixed(1) + ' s' : g.points.toLocaleString() + ' pts';
+  $('sub').textContent = mode === 'run' ? (g.cat && !g.cat.leaving ? `Groomer ${Math.max(0, Math.round((g.p.y - g.cat.y - 36) / 10))} m behind` : Math.round(g.p.v * .36) + ' km/h') : mode === 'superg' && g.p.big ? `Flying: ${g.flown} m` : g.race ? `Gate ${Math.min(g.gates.length, g.gates.filter(x => x.state).length + 1)} of ${g.gates.length}` : Math.ceil(Math.max(0, PARK_TIME - g.t)) + ' s left';
   $('energy').style.transform = `scaleX(${g.p.energy})`;
 }
 

@@ -1,5 +1,5 @@
 // All the artwork, drawn in code. Statics are cached as sprites.
-import { FINISH_Y, GATE_HALF } from './sim.js';
+import { KICK_HALF } from './sim.js';
 const INK = '#1c2350', SHADE = 'rgba(92,96,178,.26)', DEG = Math.PI / 180;
 const cache = new Map();
 
@@ -66,7 +66,7 @@ function sprite(name, s, k) {
   return e;
 }
 
-export function skier(c, { h = 0, z = 0, spin = 0, tuck = false, down = 0, blink = false, t = 0 }, col = ['#ff5a36', '#1c2350', '#ffc531']) {
+export function skier(c, { h = 0, z = 0, spin = 0, tuck = false, fly = false, down = 0, blink = false, t = 0 }, col = ['#ff5a36', '#1c2350', '#ffc531']) {
   if (blink && Math.floor(t * 14) % 2) return;
   oval(c, 3 + z * .45, 3 + z * .16, 11, 4.5, SHADE);
   c.save(); c.translate(0, -z);
@@ -80,7 +80,8 @@ export function skier(c, { h = 0, z = 0, spin = 0, tuck = false, down = 0, blink
   const a = (h + spin) * DEG, sx = Math.sin(a), cy = Math.cos(a), lean = sx * 4;
   c.lineCap = 'round'; c.lineWidth = 3.2; c.strokeStyle = col[1];
   const nx = cy * 4.2, ny = -sx * 2.6;
-  for (const k of [-1, 1]) { c.beginPath(); c.moveTo(k * nx - sx * 11, k * ny - cy * 8); c.lineTo(k * nx + sx * 14, k * ny + cy * 11); c.stroke(); }
+  if (fly) for (const k of [-1, 1]) { c.beginPath(); c.moveTo(k * 2, -12); c.lineTo(k * 13 + sx * 12, 17); c.stroke(); } // skis in a V
+  else for (const k of [-1, 1]) { c.beginPath(); c.moveTo(k * nx - sx * 11, k * ny - cy * 8); c.lineTo(k * nx + sx * 14, k * ny + cy * 11); c.stroke(); }
   const low = tuck ? 6 : 0;
   c.lineWidth = 5; c.strokeStyle = '#3a4386';
   for (const k of [-1, 1]) { c.beginPath(); c.moveTo(k * nx, k * ny - 1); c.lineTo(k * nx * .7 - lean * .4, -11 + low * .6); c.stroke(); }
@@ -107,6 +108,15 @@ function hare(c, m) {
   oval(c, -8, -5, 2.6, 2.6, '#fff'); oval(c, 9.5, -8.6, .9, .9, INK); c.restore();
 }
 
+function kicker(c) {
+  const w = KICK_HALF;
+  poly(c, [[-w, 2], [w, 2], [w + 34, 22], [-w + 34, 22]], SHADE);
+  poly(c, [[-w + 8, -64], [w - 8, -64], [w, -6], [-w, -6]], '#ffc531');
+  poly(c, [[-w, -6], [w, -6], [w - 1, 8], [-w + 1, 8]], '#c98a12');
+  for (const y of [-54, -36, -18]) poly(c, [[-20, y], [0, y + 11], [20, y], [20, y + 7], [0, y + 18], [-20, y + 7]], INK);
+  for (const s of [-1, 1]) { box(c, s * w - 2, -44, 4, 46, 1, INK); poly(c, [[s * w, -44], [s * (w + 20), -37], [s * w, -29]], '#ff5a36'); }
+}
+
 function groomer(c, t) {
   const s = Math.sin(t * 38) * .8;
   c.save(); c.translate(s * .5, 0);
@@ -129,7 +139,7 @@ export class View {
   resize() {
     const d = Math.min(2.5, window.devicePixelRatio || 1), w = innerWidth, h = innerHeight;
     this.w = w; this.h = h; this.cv.width = w * d; this.cv.height = h * d;
-    this.zoom = Math.max(.85, Math.min(1.5, Math.min(w / 460, h / 700))); this.k = d * this.zoom;
+    this.zoom = Math.max(.85, Math.min(1.5, Math.min(w / 460, h / 700))); this.k = d * this.zoom; this.d = d; this.base = this.zoom; this.wide = 1;
   }
   reset() { this.fx = []; this.trail = []; this.cord = []; this.shake = 0; }
   spray(x, y, n, v = 90) { for (let i = 0; i < n; i++) { const a = Math.random() * 7; this.fx.push({ x, y, vx: Math.cos(a) * v * Math.random(), vy: Math.sin(a) * v * Math.random() - 30, t: .6, r: 2 + Math.random() * 3 }); } }
@@ -143,9 +153,13 @@ export class View {
     this.fx = this.fx.filter(f => f.t > 0); this.shake = Math.max(0, this.shake - dt * 14);
   }
   draw(g, calm) {
-    const { c, k, zoom } = this, W = this.w / zoom, H = this.h / zoom, p = g.p;
+    // Super G pulls the camera back, and further still in the air. Sprites stay cached at the base size.
+    const far = g.mode === 'superg' ? g.p.big && !calm ? .66 : .78 : 1;
+    this.wide = g.t < .1 ? far : this.wide + (far - this.wide) * .05;
+    const zoom = this.zoom = this.base * this.wide, k = this.d * zoom, sk = this.d * this.base;
+    const { c } = this, W = this.w / zoom, H = this.h / zoom, p = g.p;
     const chase = g.cat && !g.cat.leaving;
-    this.anchor = (this.anchor ?? .34) + ((chase ? .64 : .34) - (this.anchor ?? .34)) * .03;
+    this.anchor = (this.anchor ?? .34) + ((chase ? .64 : g.mode === 'superg' ? (g.p.big ? .4 : .27) : .34) - (this.anchor ?? .34)) * .03;
     const demo = g.mode === 'demo', ax = demo && W > 700 ? W * .7 : W / 2;
     const jig = calm ? 0 : this.shake, ox = ax - p.x + (Math.random() - .5) * jig, oy = H * (demo ? .3 : this.anchor) - p.y + (Math.random() - .5) * jig;
     this.px = ax * zoom; this.py = H * this.anchor * zoom;
@@ -162,25 +176,27 @@ export class View {
     c.strokeStyle = 'rgba(120,128,205,.5)'; c.lineWidth = 2.4;
     for (const s of [-4, 4]) { c.beginPath(); let up = true; for (const q of this.trail) { const X = q.x + s * Math.cos(q.h * DEG), Y = q.y - s * Math.sin(q.h * DEG); up || q.air ? c.moveTo(X, Y) : c.lineTo(X, Y); up = q.air; } c.stroke(); }
 
-    if (g.mode === 'gates') this.line(c, FINISH_Y, 'Finish', x0, x1); 
+    this.landings(c, g, x0, x1, y0, y1);
+    if (g.race) this.line(c, g.finishY, 'Finish', x0, x1); 
     if (!demo) this.line(c, 60, 'Start', x0, x1);
     const list = [];
-    for (const o of g.near(x0 - 110, y0 - 40, x1 + 60, y1 + 130)) if (!o.gone) list.push({ y: o.t === 'mogul' || o.t === 'ramp' ? o.y - 24 : o.y, f: () => { const e = sprite(o.t, o.s, k); c.drawImage(e, o.x - 60, o.y - 122, 170, 170); } });
+    for (const o of g.near(x0 - 110, y0 - 40, x1 + 60, y1 + 130)) if (!o.gone) list.push({ y: o.t === 'mogul' || o.t === 'ramp' ? o.y - 24 : o.y, f: () => { const e = sprite(o.t, o.s, sk); c.drawImage(e, o.x - 60, o.y - 122, 170, 170); } });
     for (const m of g.movers) list.push({ y: m.y, f: () => { c.save(); c.translate(m.x, m.y); m.t === 'hare' ? hare(c, m) : skier(c, { h: (m.vx || 0) * .4, down: m.down > 0 ? 1 : 0, t: g.t }, RIDERS[m.s]); c.restore(); } });
+    for (const q of g.kickers) if (q.y > y0 - 40 && q.y < y1 + 80) list.push({ y: q.y - 70, f: () => { c.save(); c.translate(q.x, q.y); kicker(c); c.restore(); } });
     let nextGate = true;
     for (const q of g.gates) {
       const isNext = !q.state && nextGate; if (isNext) nextGate = false;
       if (q.y < y0 - 60 || q.y > y1 + 60) continue;
       const col = q.state > 0 ? '#1fa971' : q.state < 0 ? '#9a9fc4' : q.i % 2 ? '#ff5a36' : '#2a56e8';
-      if (isNext) list.push({ y: -1e9, f: () => { c.fillStyle = 'rgba(255,197,49,.38)'; c.fillRect(q.x - GATE_HALF, q.y - 4, GATE_HALF * 2, 8); } });
-      for (const s of [-1, 1]) list.push({ y: q.y, f: () => { const X = q.x + s * GATE_HALF; poly(c, [[X, q.y + 1], [X + 2, q.y - 3], [X + 28, q.y + 7], [X + 26, q.y + 10]], SHADE); box(c, X - 2, q.y - 40, 4, 42, 1, col); poly(c, [[X, q.y - 40], [X - s * 20, q.y - 33], [X, q.y - 24]], col); } });
+      if (isNext) list.push({ y: -1e9, f: () => { c.fillStyle = 'rgba(255,197,49,.38)'; c.fillRect(q.x - q.half, q.y - 4, q.half * 2, 8); } });
+      for (const s of [-1, 1]) list.push({ y: q.y, f: () => { const X = q.x + s * q.half; poly(c, [[X, q.y + 1], [X + 2, q.y - 3], [X + 28, q.y + 7], [X + 26, q.y + 10]], SHADE); box(c, X - 2, q.y - 40, 4, 42, 1, col); g.mode === 'superg' ? (box(c, X - s * 26 - 2, q.y - 34, 4, 36, 1, col), poly(c, [[X, q.y - 40], [X - s * 26, q.y - 35], [X - s * 26, q.y - 14], [X, q.y - 18]], col)) : poly(c, [[X, q.y - 40], [X - s * 20, q.y - 33], [X, q.y - 24]], col); } });
     }
-    const me = () => { if (g.over === 'flattened') { c.save(); c.translate(p.x, p.y); c.scale(1.9, .55); skier(c, { down: 1, t: 0 }); c.restore(); return; } c.save(); c.translate(p.x, p.y); skier(c, { h: p.h, z: p.z, spin: p.spin, tuck: p.tuck && !p.z, down: p.down, blink: p.safe > 0, t: g.t }); c.restore(); };
+    const me = () => { if (g.over === 'flattened') { c.save(); c.translate(p.x, p.y); c.scale(1.9, .55); skier(c, { down: 1, t: 0 }); c.restore(); return; } c.save(); c.translate(p.x, p.y); skier(c, { h: p.h, z: p.z, spin: p.spin, tuck: p.tuck, fly: g.mode === 'superg' && p.big, down: p.down, blink: p.safe > 0, t: g.t }); c.restore(); };
     list.push({ y: p.y + .1, f: me });
     if (g.cat) list.push({ y: g.cat.y + 14, f: () => { c.save(); c.translate(g.cat.x, g.cat.y); groomer(c, g.cat.t); c.restore(); } });
     list.sort((a, b) => a.y - b.y); for (const o of list) o.f();
 
-    if (g.mode !== 'gates' && !demo) this.lift(c, x0, x1, y0, y1, g.t);
+    if (!g.race && !demo) this.lift(c, x0, x1, y0, y1, g.t);
     // dusk comes with distance; the Groomer brings the night
     const base = g.mode === 'run' ? Math.min(1, Math.max(0, (p.y - 6000) / 9000)) : 0;
     this.night = (this.night ?? 0) + (base * (chase ? .74 : .4) - (this.night ?? 0)) * .02;
@@ -200,6 +216,16 @@ export class View {
       if (f.text) { c.font = '17px "Bowlby One",sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = '#fff'; c.strokeText(f.text, f.x, f.y); c.fillStyle = f.color; c.fillText(f.text, f.x, f.y); }
       else oval(c, f.x, f.y, f.r, f.r, this.night > .3 ? '#cfd6ff' : '#c3c9f2');
       c.globalAlpha = 1;
+    }
+  }
+  // distance lines below each kicker, as on a ski jumping hill
+  landings(c, g, x0, x1, y0, y1) {
+    c.textAlign = 'left'; c.font = '15px "Bowlby One",sans-serif';
+    for (const q of g.kickers) for (let m = 50; m <= 200; m += 25) {
+      const y = q.y + m * 10; if (y < y0 - 20 || y > y1 + 20) continue;
+      const main = m % 50 === 0;
+      c.fillStyle = main ? 'rgba(42,86,232,.55)' : 'rgba(42,86,232,.22)'; c.fillRect(q.x - 130, y, 260, main ? 4 : 2);
+      if (main) { c.fillStyle = '#2a56e8'; c.fillText(m + ' m', q.x + 136, y + 7); }
     }
   }
   line(c, y, text, x0, x1) {
